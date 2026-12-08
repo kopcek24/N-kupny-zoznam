@@ -86,7 +86,7 @@ function wordMatch(w,x){
   if(x===w) return true;
   if(w.length<=5){
     if(x.startsWith(w) && SUFX.has(x.slice(w.length))) return true;
-    const b=w.slice(0,-1); return /[aeiouy]$/.test(w) && x.startsWith(b) && SUFX.has(x.slice(b.length));
+    const b=w.slice(0,-1), rest=x.slice(b.length); return /[aeiouy]$/.test(w) && x.startsWith(b) && rest!=="" && SUFX.has(rest);
   }
   const stem=w.slice(0,-1);
   return x.startsWith(stem) && x.length-stem.length<=5;
@@ -129,7 +129,7 @@ const SYN = {
   "toaletny papier":["toaletny papier","toaletny","zewa","tento","velvet"],
   "plienky":["plienky","pampers","huggies","lupilu"],
 };
-const NOT = { pivo:["energet","napoj","sirup","limonad","dzus","stava","cokolad"], piva:["energet","napoj"], vino:["ocot","sirup"], maslo:["susienk","pecivo","makovk","kolac"], vajcia:["prekvapen","kinder","surprise","salat","cokolad"], mlieko:["cokolad","kakao","acid"] };
+const NOT = { pivo:["energet","napoj","sirup","limonad","dzus","stava","cokolad"], piva:["energet","napoj"], vino:["ocot","sirup"], maslo:["susienk","pecivo","makovk","kolac","masle","stuh"], pasteta:["pre psy","pre macky","pre psa"], salama:["pre psy","pre macky"], vajcia:["prekvapen","kinder","surprise","salat","cokolad"], mlieko:["cokolad","kakao","acid"] };
 function variants(item){
   const n=norm(item), out=[item];
   for(const [k,v] of Object.entries(SYN)){ if(n===k || (k.includes(" ")&&n.includes(k))) out.push(...v); }
@@ -264,7 +264,10 @@ function renderAlert(){
   el.hidden=false; el.className="alert";
   let h=`<span class="bell" aria-hidden="true">!</span><div style="display:grid;gap:10px;min-width:0">`;
   if(soon.length) h+=`<div><b>${soon.length===1?"Kupón čoskoro končí":"Kupóny čoskoro končia: "+soon.length}</b><ul>${soon.map(c=>`<li><b style="display:inline;font-family:inherit;font-size:inherit">${esc(c.store)}</b> ${leftTxt(daysLeft(c.until))}: <code style="font-weight:700">${esc(c.code)}</code>${c.desc?" · "+esc(c.desc):""} <button class="more" data-act="copy" data-code="${esc(c.code)}">Kopírovať</button></li>`).join("")}</ul></div>`;
-  if(hits.length) h+=`<div><b>${hits.length===1?"Obľúbená vec je v zľave":"Obľúbené veci v zľave: "+hits.length}</b><ul>${hits.slice(0,6).map(({f,ds})=>{const d=ds[0];return `<li><b style="display:inline;font-family:inherit;font-size:inherit">${esc(f.name)}</b>${multi?` <span style="color:var(--muted)">(${esc([...f.who].join(", "))})</span>`:""}: ${esc(STORES[d.store].name)} ${esc(eur(d.p))}${d.s?" / "+esc(d.s):""}${d.c?" ("+esc(d.c)+")":""}${status(d)==="next"?" od "+fmtD(d.f):""}${ds.length>1?` a ${ds.length-1}× inde`:""}${state.zoznam.some(i=>!i.done&&same(i.name,f.name))?` <span style="color:var(--muted)">· v zozname</span>`:` <button class="more" data-act="tolist" data-name="${esc(f.name)}">+ do zoznamu</button>`}</li>`}).join("")}</ul></div>`;
+  const favDeal = d => `${esc(STORES[d.store].name)} <b style="display:inline;font-family:inherit;font-size:inherit">${esc(eur(d.p))}</b>${d.s?" ("+esc(d.s)+")":""}${d.c?" · "+esc(d.c):""}${status(d)==="next"?" · od "+fmtD(d.f):""}`;
+  const favStores = ds => { const best=new Map(); for(const d of ds){ const b=best.get(d.store); if(!b || (d.p??99)<(b.p??99)) best.set(d.store,d); } return [...best.values()].sort((a,b)=>(a.p??99)-(b.p??99)); };
+  if(hits.length) h+=`<div><b>${hits.length===1?"Obľúbená vec je v zľave":"Obľúbené veci v zľave: "+hits.length}</b><ul>${hits.slice(0,6).map(({f,ds})=>`<li><b style="display:inline;font-family:inherit;font-size:inherit">${esc(f.name)}</b>${multi?` <span style="color:var(--muted)">(${esc([...f.who].join(", "))})</span>`:""}${state.zoznam.some(i=>!i.done&&same(i.name,f.name))?` <span style="color:var(--muted)">· v zozname</span>`:` <button class="more" data-act="tolist" data-name="${esc(f.name)}">+ do zoznamu</button>`}
+    <ul style="margin:2px 0 0;padding-left:16px;list-style:disc;display:grid;gap:1px">${favStores(ds).map(d=>`<li>${favDeal(d)}</li>`).join("")}</ul></li>`).join("")}</ul></div>`;
   el.innerHTML=h+`</div>`;
 }
 function renderKupony(){
