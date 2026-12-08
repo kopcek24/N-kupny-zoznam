@@ -45,6 +45,9 @@ jobs:
         run: |
           if [ -n "$CFG" ]; then echo "export const firebaseConfig = $CFG;" > web/firebase-config.js; fi
 
+      - name: Značka verzie (aplikácia podľa nej pozná, že je k dispozícii nová)
+        run: echo "{\"v\":\"${GITHUB_SHA}-${GITHUB_RUN_ID}\"}" > web/version.json
+
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

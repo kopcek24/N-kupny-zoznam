@@ -477,4 +477,32 @@ $("gbtn").addEventListener("click",async()=>{
 FB.getRedirectResult(FB.auth).catch(e=>{ $("loginMsg").textContent="Prihlásenie sa nepodarilo ("+e.code+")."; });
 loadCatalog();
 render();
-if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+/* ---------- automatická aktualizácia ----------
+   Po každom nasadení GitHub zapíše version.json. Aplikácia ho pri otvorení, po návrate do popredia
+   a každé 2 minúty porovná so svojou verziou a keď sa líši, načíta sa nová verzia sama. */
+let knownVersion=null, reloading=false;
+async function remoteVersion(){
+  try{ const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"}); if(!r.ok) return null; return (await r.json()).v||null; }catch(e){ return null; }
+}
+function hasUnsavedInput(){ return [...document.querySelectorAll("input,textarea")].some(i=>i.value && i.type!=="hidden" && i.id!=="shopSel" && i.id!=="hhSel"); }
+async function checkUpdate(){
+  if(reloading) return;
+  const v=await remoteVersion(); if(!v) return;
+  if(knownVersion===null){ knownVersion=v; return; }
+  if(v===knownVersion) return;
+  if(hasUnsavedInput()){
+    if(!$("updBar")){ const b=document.createElement("button"); b.id="updBar"; b.className="btn"; b.textContent="Nová verzia, ťukni pre obnovenie";
+      b.style.cssText="position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));z-index:50;box-shadow:0 4px 16px rgba(0,0,0,.25)";
+      b.onclick=()=>location.reload(); document.body.appendChild(b); }
+    return;
+  }
+  reloading=true; location.reload();
+}
+checkUpdate();
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"){ checkUpdate(); navigator.serviceWorker?.getRegistration().then(r=>r&&r.update()); } });
+setInterval(()=>{ if(document.visibilityState==="visible") checkUpdate(); },120000);
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).catch(()=>{});
+  let hadController=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(hadController && !reloading && !hasUnsavedInput()){ reloading=true; location.reload(); } hadController=true; });
+}
